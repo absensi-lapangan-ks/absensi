@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>Absensi Lapangan</title>
+<style>
+  :root { --biru:#1a73e8; --hijau:#188038; --merah:#c5221f; --abu:#5f6368; --bg:#f4f6f8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:#202124; }
+  header { background:var(--biru); color:#fff; padding:14px 16px; }
+  header h1 { margin:0; font-size:20px; }
+  header small { opacity:.9; }
+  main { max-width:520px; margin:0 auto; padding:12px 12px 40px; }
+  .kartu { background:#fff; border-radius:12px; padding:14px; margin:12px 0; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  .kartu h2 { margin:0 0 10px; font-size:16px; }
+  label { display:block; font-size:14px; margin-bottom:6px; color:var(--abu); }
+  select { width:100%; font-size:16px; padding:12px; border:1px solid #dadce0; border-radius:8px; background:#fff; }
+  .jabatan { margin-top:8px; font-size:15px; }
+  video, #preview { width:100%; max-height:420px; border-radius:10px; background:#000; display:block; object-fit:contain; }
+  video { transform: scaleX(-1); }
+  button { font-size:16px; padding:12px 14px; border-radius:10px; border:0; cursor:pointer; width:100%; margin-top:8px; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  .sekunder { background:#e8f0fe; color:var(--biru); }
+  .masuk { background:var(--hijau); color:#fff; font-weight:600; font-size:18px; padding:16px; }
+  .pulang { background:#e8710a; color:#fff; font-weight:600; font-size:18px; padding:16px; }
+  .dua { display:flex; gap:10px; }
+  .dua button { flex:1; }
+  .status { font-size:14px; margin-top:8px; line-height:1.45; }
+  .ok { color:var(--hijau); }
+  .warn { color:#b06000; }
+  .err { color:var(--merah); }
+  .kecil { font-size:13px; color:var(--abu); }
+  #hasil { display:none; text-align:center; }
+  #hasil .besar { font-size:22px; font-weight:700; margin:6px 0; }
+  .sembunyi { display:none !important; }
+  input[type=file] { width:100%; margin-top:8px; font-size:15px; }
+  #overlay { display:none; position:fixed; inset:0; background:rgba(255,255,255,.85); align-items:center; justify-content:center; font-size:18px; z-index:10; text-align:center; padding:20px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Absensi Lapangan</h1>
+  <small>Selfie + lokasi GPS + jam server</small>
+</header>
+<main>
+  <div id="konfig" class="kartu err sembunyi">
+    Halaman ini belum disambungkan ke server. Admin perlu mengisi API_URL di index.html.
+  </div>
+
+  <div id="formArea">
+    <div class="kartu">
+      <h2>1. Pilih nama</h2>
+      <label for="personil">Nama personil</label>
+      <select id="personil" disabled><option value="">Memuat daftar...</option></select>
+      <div id="jabatan" class="jabatan"></div>
+      <div id="statusPersonil" class="status"></div>
+    </div>
+
+    <div class="kartu">
+      <h2>2. Lokasi GPS</h2>
+      <button id="btnLokasi" class="sekunder" type="button">Ambil lokasi saya</button>
+      <div id="statusLokasi" class="status kecil">Lokasi wajib. Izinkan akses lokasi kalau HP bertanya.</div>
+    </div>
+
+    <div class="kartu">
+      <h2>3. Selfie</h2>
+      <video id="video" class="sembunyi" autoplay playsinline muted></video>
+      <img id="preview" class="sembunyi" alt="Hasil selfie">
+      <canvas id="canvas" class="sembunyi"></canvas>
+      <button id="btnKamera" class="sekunder" type="button">Nyalakan kamera depan</button>
+      <button id="btnJepret" class="sekunder sembunyi" type="button">Ambil selfie</button>
+      <button id="btnUlang" class="sekunder sembunyi" type="button">Ulangi selfie</button>
+      <div id="fallbackBox" class="sembunyi">
+        <p class="kecil">Kamera langsung tidak bisa dipakai di browser ini. Pakai tombol di bawah untuk membuka kamera HP.</p>
+        <input id="fileFallback" type="file" accept="image/*" capture="user">
+      </div>
+      <div id="statusFoto" class="status kecil">Selfie wajib. Pastikan wajah terlihat jelas.</div>
+    </div>
+
+    <div class="kartu">
+      <h2>4. Kirim absen</h2>
+      <div class="dua">
+        <button id="btnMasuk" class="masuk" type="button" disabled>Absen Masuk</button>
+        <button id="btnPulang" class="pulang" type="button" disabled>Absen Pulang</button>
+      </div>
+      <div id="statusKirim" class="status"></div>
+      <p class="kecil">Jam absen dicatat oleh server, bukan jam HP.</p>
+    </div>
+  </div>
+
+  <div id="hasil" class="kartu">
+    <div>Absen tercatat ✅</div>
+    <div id="hasilJudul" class="besar"></div>
+    <div id="hasilDetail"></div>
+    <div id="hasilCatatan" class="status warn"></div>
+    <button id="btnLagi" class="sekunder" type="button">Absen lagi</button>
+  </div>
+</main>
+<div id="overlay">Mengirim absen...<br><span class="kecil">Jangan tutup halaman ini.</span></div>
+
+<script>
+// ======================================================================
+// TEMPEL URL WEB APP APPS SCRIPT DI ANTARA TANDA KUTIP DI BAWAH.
+// Contoh: https://script.google.com/macros/s/AKfycb.../exec
+// ======================================================================
+var API_URL = "https://script.google.com/macros/s/AKfycbwo0HOhTCArWdLOjaRlwcRimwczFHthSTF34Q76iY0nhBa4f99O02VQYKke7Jo1Xuk/exec";
+
+var MAKS_SISI = 1024;       // sisi terpanjang foto (piksel)
+var KUALITAS = 0.7;         // kualitas JPEG awal
+var TARGET_KB = 220;        // kalau lebih besar, kualitas diturunkan
+
+var state = {
+  personil: [],
+  lokasi: null,        // { lat, lng, accuracy, diterimaPada }
+  foto: null,          // data URL JPEG
+  sumberFoto: null,    // 'kamera' atau 'fallback'
+  stream: null,
+  clientId: null,
+  sedangKirim: false
+};
+
+var $ = function (id) { return document.getElementById(id); };
+
+function setStatus(id, teks, kelas) {
+  var el = $(id);
+  el.textContent = teks || '';
+  el.className = 'status' + (kelas ? ' ' + kelas : '');
+}
+
+function buatId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'id-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+}
+
+function apiSiap() {
+  return /^https:\/\/script\.google\.com\/macros\/(u\/[0-9]+\/)?s\/.+\/exec/.test(API_URL);
+}
+
+// ---------------------------------------------------------------- Daftar personil
+function muatPersonil() {
+  if (!apiSiap()) { $('konfig').classList.remove('sembunyi'); return; }
+  setStatus('statusPersonil', 'Memuat daftar personil...', 'kecil');
+  fetch(API_URL + '?action=personil', { method: 'GET', redirect: 'follow' })
+    .then(function (r) { return r.text(); })
+    .then(function (t) {
+      var res = JSON.parse(t);
+      if (!res.ok) throw new Error(res.error || 'Gagal memuat daftar.');
+      state.personil = res.personil || [];
+      var sel = $('personil');
+      sel.innerHTML = '';
+      var kosong = document.createElement('option');
+      kosong.value = ''; kosong.textContent = state.personil.length ? '-- Pilih nama --' : 'Daftar personil masih kosong';
+      sel.appendChild(kosong);
+      state.personil.forEach(function (p, i) {
+        var o = document.createElement('option');
+        o.value = String(i);
+        o.textContent = p.jabatan ? p.nama + ' - ' + p.jabatan : p.nama;
+        sel.appendChild(o);
+      });
+      sel.disabled = state.personil.length === 0;
+      setStatus('statusPersonil', '', 'kecil');
+    })
+    .catch(function (err) {
+      setStatus('statusPersonil', 'Gagal memuat daftar personil. Cek koneksi internet lalu muat ulang halaman. (' + err.message + ')', 'err');
+    });
+}
+
+$('personil').addEventListener('change', function () {
+  var i = this.value;
+  var p = i === '' ? null : state.personil[Number(i)];
+  $('jabatan').textContent = p ? 'Jabatan: ' + (p.jabatan || '-') : '';
+  perbaruiTombol();
+});
+
+// ---------------------------------------------------------------- Lokasi
+function ambilLokasi() {
+  if (!navigator.geolocation) {
+    setStatus('statusLokasi', 'HP/browser ini tidak mendukung GPS.', 'err');
+    return;
+  }
+  setStatus('statusLokasi', 'Mencari lokasi... tunggu beberapa detik.', 'kecil');
+  $('btnLokasi').disabled = true;
+  navigator.geolocation.getCurrentPosition(function (pos) {
+    $('btnLokasi').disabled = false;
+    state.lokasi = {
+      lat: pos.coords.latitude,
+      lng: pos.coords.longitude,
+      accuracy: pos.coords.accuracy,
+      diterimaPada: Date.now()
+    };
+    var acc = Math.round(pos.coords.accuracy);
+    var teks = 'Lokasi didapat: ' + pos.coords.latitude.toFixed(6) + ', ' + pos.coords.longitude.toFixed(6) + ' (akurasi ±' + acc + ' m).';
+    if (acc > 100) {
+      teks += ' Akurasinya kurang bagus. Coba nyalakan GPS/lokasi akurasi tinggi dan keluar ke tempat terbuka, lalu ambil ulang.';
+      setStatus('statusLokasi', teks, 'warn');
+    } else {
+      setStatus('statusLokasi', teks, 'ok');
+    }
+    $('btnLokasi').textContent = 'Ambil ulang lokasi';
+    perbaruiTombol();
+  }, function (err) {
+    $('btnLokasi').disabled = false;
+    var pesan = 'Gagal mengambil lokasi. ';
+    if (err.code === 1) pesan += 'Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini di pengaturan browser, lalu coba lagi.';
+    else if (err.code === 2) pesan += 'Lokasi tidak tersedia. Pastikan GPS/Lokasi HP menyala.';
+    else if (err.code === 3) pesan += 'Terlalu lama mencari lokasi. Coba lagi di tempat yang lebih terbuka.';
+    else pesan += err.message || '';
+    setStatus('statusLokasi', pesan, 'err');
+    perbaruiTombol();
+  }, { enableHighAccuracy: true, timeout: 30000, maximumAge: 0 });
+}
+$('btnLokasi').addEventListener('click', ambilLokasi);
+
+// ---------------------------------------------------------------- Kamera
+function kameraDidukung() {
+  return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+}
+
+function tampilkanFallback(alasan) {
+  $('fallbackBox').classList.remove('sembunyi');
+  $('btnKamera').classList.add('sembunyi');
+  if (alasan) setStatus('statusFoto', alasan, 'warn');
+}
+
+function nyalakanKamera() {
+  if (!kameraDidukung()) {
+    tampilkanFallback('Browser ini tidak mendukung kamera langsung.');
+    return;
+  }
+  setStatus('statusFoto', 'Menyalakan kamera...', 'kecil');
+  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false })
+    .then(function (stream) {
+      state.stream = stream;
+      var v = $('video');
+      v.srcObject = stream;
+      v.classList.remove('sembunyi');
+      $('preview').classList.add('sembunyi');
+      $('btnKamera').classList.add('sembunyi');
+      $('btnJepret').classList.remove('sembunyi');
+      $('btnUlang').classList.add('sembunyi');
+      var p = v.play();
+      if (p && p.catch) p.catch(function () {});
+      setStatus('statusFoto', 'Posisikan wajah di kamera, lalu tekan "Ambil selfie".', 'kecil');
+    })
+    .catch(function (err) {
+      var nama = err && err.name;
+      if (nama === 'NotAllowedError' || nama === 'PermissionDeniedError' || nama === 'SecurityError') {
+        setStatus('statusFoto', 'Izin kamera ditolak. Izinkan kamera untuk situs ini di pengaturan browser, lalu tekan tombol lagi. Kalau tetap tidak bisa, pakai cara cadangan di bawah.', 'err');
+        $('fallbackBox').classList.remove('sembunyi');
+      } else {
+        tampilkanFallback('Kamera tidak bisa dinyalakan (' + (nama || 'error') + ').');
+      }
+    });
+}
+$('btnKamera').addEventListener('click', nyalakanKamera);
+
+function matikanKamera() {
+  if (state.stream) {
+    state.stream.getTracks().forEach(function (t) { t.stop(); });
+    state.stream = null;
+  }
+  $('video').classList.add('sembunyi');
+}
+
+function gambarKeJpeg(sumber, lebar, tinggi, cb) {
+  var skala = Math.min(1, MAKS_SISI / Math.max(lebar, tinggi));
+  var w = Math.max(1, Math.round(lebar * skala));
+  var h = Math.max(1, Math.round(tinggi * skala));
+  var c = $('canvas');
+  c.width = w; c.height = h;
+  var ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, w, h);
+  ctx.drawImage(sumber, 0, 0, w, h);
+  var q = KUALITAS;
+  var url = c.toDataURL('image/jpeg', q);
+  while (ukuranKB(url) > TARGET_KB && q > 0.4) {
+    q = Math.round((q - 0.1) * 10) / 10;
+    url = c.toDataURL('image/jpeg', q);
+  }
+  cb(url);
+}
+
+function ukuranKB(dataUrl) {
+  var i = dataUrl.indexOf(',');
+  return Math.round((dataUrl.length - i - 1) * 0.75 / 1024);
+}
+
+function pakaiFoto(url, sumber) {
+  state.foto = url;
+  state.sumberFoto = sumber;
+  var img = $('preview');
+  img.src = url;
+  img.classList.remove('sembunyi');
+  $('btnJepret').classList.add('sembunyi');
+  $('btnUlang').classList.remove('sembunyi');
+  var ket = 'Selfie siap (' + ukuranKB(url) + ' KB).';
+  if (sumber !== 'kamera') ket += ' Catatan: foto ini diambil lewat kamera HP/file, jadi akan diberi tanda di rekap.';
+  setStatus('statusFoto', ket, sumber === 'kamera' ? 'ok' : 'warn');
+  perbaruiTombol();
+}
+
+$('btnJepret').addEventListener('click', function () {
+  var v = $('video');
+  if (!v.videoWidth) { setStatus('statusFoto', 'Kamera belum siap, tunggu sebentar.', 'warn'); return; }
+  gambarKeJpeg(v, v.videoWidth, v.videoHeight, function (url) {
+    matikanKamera();
+    pakaiFoto(url, 'kamera');
+  });
+});
+
+$('btnUlang').addEventListener('click', function () {
+  state.foto = null;
+  state.sumberFoto = null;
+  $('preview').classList.add('sembunyi');
+  $('btnUlang').classList.add('sembunyi');
+  $('fileFallback').value = '';
+  perbaruiTombol();
+  if ($('fallbackBox').classList.contains('sembunyi')) nyalakanKamera();
+  else setStatus('statusFoto', 'Ambil selfie lagi.', 'kecil');
+});
+
+$('fileFallback').addEventListener('change', function () {
+  var f = this.files && this.files[0];
+  if (!f) return;
+  setStatus('statusFoto', 'Memproses foto...', 'kecil');
+  var url = URL.createObjectURL(f);
+  var img = new Image();
+  img.onload = function () {
+    gambarKeJpeg(img, img.naturalWidth, img.naturalHeight, function (hasil) {
+      URL.revokeObjectURL(url);
+      pakaiFoto(hasil, 'fallback');
+    });
+  };
+  img.onerror = function () {
+    URL.revokeObjectURL(url);
+    setStatus('statusFoto', 'Foto tidak bisa dibaca. Coba ambil lagi.', 'err');
+  };
+  img.src = url;
+});
+
+// ---------------------------------------------------------------- Kirim
+function perbaruiTombol() {
+  var siap = $('personil').value !== '' && !!state.lokasi && !!state.foto && !state.sedangKirim && apiSiap();
+  $('btnMasuk').disabled = !siap;
+  $('btnPulang').disabled = !siap;
+}
+
+function kirim(tipe) {
+  if (state.sedangKirim) return;
+  var p = state.personil[Number($('personil').value)];
+  if (!p || !state.lokasi || !state.foto) return;
+  if (!state.clientId) state.clientId = buatId();
+  state.sedangKirim = true;
+  perbaruiTombol();
+  $('overlay').style.display = 'flex';
+  setStatus('statusKirim', '', '');
+
+  var payload = {
+    nama: p.nama,
+    tipe: tipe,
+    lat: state.lokasi.lat,
+    lng: state.lokasi.lng,
+    accuracy: state.lokasi.accuracy,
+    lokasiUmurDetik: Math.round((Date.now() - state.lokasi.diterimaPada) / 1000),
+    foto: state.foto,
+    sumberFoto: state.sumberFoto,
+    perangkat: (navigator.userAgent || '').slice(0, 300),
+    clientId: state.clientId
+  };
+
+  fetch(API_URL, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  })
+    .then(function (r) { return r.text(); })
+    .then(function (t) {
+      var res;
+      try { res = JSON.parse(t); } catch (e) { throw new Error('Jawaban server tidak dikenali. Pastikan web app di-deploy dengan akses "Anyone".'); }
+      if (!res.ok) throw new Error(res.error || 'Gagal menyimpan absen.');
+      tampilkanHasil(res, tipe, p);
+    })
+    .catch(function (err) {
+      // ID kiriman dipertahankan: kalau sebenarnya sudah tersimpan, kirim ulang tidak menggandakan data.
+      setStatus('statusKirim', 'Belum berhasil: ' + err.message + ' Cek koneksi lalu tekan tombol absen lagi.', 'err');
+    })
+    .then(function () {
+      state.sedangKirim = false;
+      $('overlay').style.display = 'none';
+      perbaruiTombol();
+    });
+}
+
+function tampilkanHasil(res, tipe, p) {
+  $('formArea').classList.add('sembunyi');
+  $('hasil').style.display = 'block';
+  $('hasilJudul').textContent = (res.tipe || tipe) + ' - ' + (res.nama || p.nama);
+  $('hasilDetail').textContent = 'Tercatat pukul ' + res.waktu + ' WITA, tanggal ' + res.tanggal + '.' + (res.duplikat ? ' (Kiriman ini sudah tercatat sebelumnya.)' : '');
+  $('hasilCatatan').textContent = res.catatan ? 'Catatan: ' + res.catatan : '';
+  matikanKamera();
+  window.scrollTo(0, 0);
+}
+
+$('btnMasuk').addEventListener('click', function () { kirim('Masuk'); });
+$('btnPulang').addEventListener('click', function () { kirim('Pulang'); });
+
+$('btnLagi').addEventListener('click', function () {
+  state.foto = null; state.sumberFoto = null; state.lokasi = null; state.clientId = null;
+  $('preview').classList.add('sembunyi');
+  $('btnUlang').classList.add('sembunyi');
+  $('fileFallback').value = '';
+  $('btnLokasi').textContent = 'Ambil lokasi saya';
+  setStatus('statusLokasi', 'Lokasi wajib. Izinkan akses lokasi kalau HP bertanya.', 'kecil');
+  setStatus('statusFoto', 'Selfie wajib. Pastikan wajah terlihat jelas.', 'kecil');
+  if (!$('fallbackBox').classList.contains('sembunyi')) $('btnKamera').classList.add('sembunyi');
+  else $('btnKamera').classList.remove('sembunyi');
+  $('hasil').style.display = 'none';
+  $('formArea').classList.remove('sembunyi');
+  perbaruiTombol();
+  ambilLokasi();
+});
+
+// Kalau halaman dibuka lagi dari cache (tombol kembali), mulai bersih.
+window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
+
+muatPersonil();
+ambilLokasi();
+</script>
+</body>
+</html>
