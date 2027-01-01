@@ -399,7 +399,7 @@ function tampilkanHasil(res, tipe, p) {
   $('formArea').classList.add('sembunyi');
   $('hasil').style.display = 'block';
   $('hasilJudul').textContent = (res.tipe || tipe) + ' - ' + (res.nama || p.nama);
-  $('hasilDetail').textContent = 'Tercatat pukul ' + res.waktu + ' WITA, tanggal ' + res.tanggal + '.' + (res.duplikat ? ' (Kiriman ini sudah tercatat sebelumnya.)' : '');
+  $('hasilDetail').textContent = 'Tercatat pukul ' + res.waktu + ' WIB, tanggal ' + res.tanggal + '.' + (res.duplikat ? ' (Kiriman ini sudah tercatat sebelumnya.)' : '');
   $('hasilCatatan').textContent = res.catatan ? 'Catatan: ' + res.catatan : '';
   matikanKamera();
   window.scrollTo(0, 0);
