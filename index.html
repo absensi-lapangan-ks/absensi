@@ -36,6 +36,25 @@
   #hasil .besar { font-size:22px; font-weight:700; margin:6px 0; }
   .sembunyi { display:none !important; }
   input[type=file] { width:100%; margin-top:8px; font-size:15px; }
+  .tabs { display:flex; gap:8px; background:#fff; padding:6px; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  .tabs button { flex:1; min-width:0; margin:0; padding:12px 8px; background:transparent; color:var(--abu); font-weight:600; font-size:15px; }
+  .tabs button.aktif { background:var(--biru); color:#fff; }
+  #panelIzin .kolom { margin-bottom:14px; }
+  #panelIzin input[type=date], #panelIzin textarea { width:100%; min-width:0; font:inherit; font-size:16px; padding:12px; border:1px solid #dadce0; border-radius:8px; background:#fff; color:#202124; }
+  #panelIzin input[type=date] { display:block; text-align:left; }
+  #panelIzin textarea { min-height:120px; resize:vertical; }
+  .tanggal-izin { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
+  @media (max-width:420px) { .tanggal-izin { grid-template-columns:minmax(0,1fr); gap:0; } }
+  #izinPreview { width:100%; max-height:420px; border-radius:10px; background:#f4f6f8; display:block; object-fit:contain; margin-top:10px; }
+  #panelIzin .pilih-file { position:relative; flex:1; min-width:0; }
+  #panelIzin .pilih-file input { position:absolute; inset:0; opacity:0; width:100%; height:100%; margin:0; cursor:pointer; }
+  #panelIzin .pilih-file span { display:flex; align-items:center; justify-content:center; min-height:48px; padding:10px 8px; border-radius:10px; background:#e8f0fe; color:var(--biru); text-align:center; font-size:15px; }
+  #panelIzin .pilih-file input:focus-visible + span { outline:2px solid var(--biru); }
+  #panelIzin .pilih-file input:disabled { cursor:not-allowed; }
+  #panelIzin fieldset { border:0; margin:0; padding:0; min-width:0; }
+  #izinKirim { background:var(--biru); color:#fff; font-weight:600; font-size:18px; padding:16px; }
+  #izinHasil { text-align:center; overflow-wrap:anywhere; }
+  #izinHasil .besar { font-size:22px; font-weight:700; margin:6px 0; }
   #overlay { display:none; position:fixed; inset:0; background:rgba(255,255,255,.85); align-items:center; justify-content:center; font-size:18px; z-index:10; text-align:center; padding:20px; }
 </style>
 </head>
@@ -49,6 +68,12 @@
     Halaman ini belum disambungkan ke server. Admin perlu mengisi API_URL di index.html.
   </div>
 
+  <div class="tabs" role="tablist" aria-label="Pilih menu">
+    <button id="tabAbsen" class="aktif" type="button" role="tab" aria-selected="true" aria-controls="panelAbsen">Absen</button>
+    <button id="tabIzin" type="button" role="tab" aria-selected="false" aria-controls="panelIzin">Izin / Tidak Masuk</button>
+  </div>
+
+  <div id="panelAbsen" role="tabpanel" aria-labelledby="tabAbsen">
   <div id="formArea">
     <div class="kartu">
       <h2>1. Pilih nama</h2>
@@ -96,6 +121,74 @@
     <div id="hasilDetail"></div>
     <div id="hasilCatatan" class="status warn"></div>
     <button id="btnLagi" class="sekunder" type="button">Absen lagi</button>
+  </div>
+  </div>
+
+  <div id="panelIzin" class="sembunyi" role="tabpanel" aria-labelledby="tabIzin">
+    <form id="izinForm" class="kartu" novalidate>
+      <h2>Izin / Tidak Masuk</h2>
+      <fieldset id="izinFields">
+        <div class="kolom">
+          <label for="izinPersonil">Nama personil</label>
+          <select id="izinPersonil" disabled required><option value="">Memuat daftar...</option></select>
+          <div id="izinJabatan" class="jabatan"></div>
+          <div id="izinStatusPersonil" class="status"></div>
+        </div>
+        <div class="kolom">
+          <label for="izinJenis">Jenis</label>
+          <select id="izinJenis" required>
+            <option value="Izin">Izin</option>
+            <option value="Sakit">Sakit</option>
+            <option value="Cuti">Cuti</option>
+            <option value="Dinas Luar">Dinas Luar</option>
+          </select>
+        </div>
+        <div class="tanggal-izin">
+          <div class="kolom">
+            <label for="izinMulai">Tanggal mulai</label>
+            <input id="izinMulai" type="date" required>
+          </div>
+          <div class="kolom">
+            <label for="izinSelesai">Tanggal selesai</label>
+            <input id="izinSelesai" type="date" required>
+          </div>
+        </div>
+        <div id="izinJumlah" class="status kecil" style="margin:-6px 0 14px"></div>
+        <div class="kolom">
+          <label for="izinAlasan">Alasan</label>
+          <textarea id="izinAlasan" minlength="10" maxlength="2000" required placeholder="Tulis alasan tidak masuk, minimal 10 karakter" aria-describedby="izinAlasanInfo"></textarea>
+          <div id="izinAlasanInfo" class="kecil">Minimal 10 karakter.</div>
+        </div>
+        <div class="kolom">
+          <label>Lampiran foto (opsional)</label>
+          <div class="kecil">Misalnya foto surat dokter. Foto akan dikecilkan sebelum dikirim.</div>
+          <div class="dua" style="margin-top:8px">
+            <div class="pilih-file">
+              <input id="izinKamera" type="file" accept="image/*" capture="environment" aria-label="Ambil foto lampiran dengan kamera">
+              <span>Ambil foto</span>
+            </div>
+            <div class="pilih-file">
+              <input id="izinGaleri" type="file" accept="image/*" aria-label="Pilih foto lampiran dari galeri">
+              <span>Pilih dari galeri</span>
+            </div>
+          </div>
+          <img id="izinPreview" class="sembunyi" alt="Lampiran izin">
+          <button id="izinHapusFoto" class="sekunder sembunyi" type="button">Hapus lampiran</button>
+          <div id="izinStatusFoto" class="status kecil"></div>
+        </div>
+        <button id="izinKirim" type="submit">Kirim Izin</button>
+      </fieldset>
+      <div id="izinStatusKirim" class="status" role="status" aria-live="polite"></div>
+      <p class="kecil">Form izin tidak memerlukan lokasi GPS. Waktu kirim dicatat oleh server.</p>
+    </form>
+
+    <div id="izinHasil" class="kartu sembunyi">
+      <div>Izin tercatat ✅</div>
+      <div id="izinHasilJudul" class="besar"></div>
+      <div id="izinHasilPeriode" class="status"></div>
+      <div id="izinHasilDetail" class="status"></div>
+      <button id="izinLagi" class="sekunder" type="button">Kirim izin lagi</button>
+    </div>
   </div>
 </main>
 <div id="overlay">Mengirim absen...<br><span class="kecil">Jangan tutup halaman ini.</span></div>
@@ -161,9 +254,11 @@ function muatPersonil() {
       });
       sel.disabled = state.personil.length === 0;
       setStatus('statusPersonil', '', 'kecil');
+      isiPersonilIzin(res.serverTime);
     })
     .catch(function (err) {
       setStatus('statusPersonil', 'Gagal memuat daftar personil. Cek koneksi internet lalu muat ulang halaman. (' + err.message + ')', 'err');
+      setStatus('izinStatusPersonil', $('statusPersonil').textContent, 'err');
     });
 }
 
@@ -423,6 +518,267 @@ $('btnLagi').addEventListener('click', function () {
   perbaruiTombol();
   ambilLokasi();
 });
+
+// ---------------------------------------------------------------- Izin / Tidak Masuk
+var izinState = {
+  foto: null,
+  memproses: false,
+  gagalFoto: false,
+  urutanFoto: 0,
+  clientId: null,
+  sidik: null,
+  tanggalDiubah: false,
+  selisihServer: 0
+};
+
+function hariIniIzin() {
+  var dt = new Date(Date.now() + izinState.selisihServer + 7 * 3600000);
+  return dt.toISOString().slice(0, 10);
+}
+
+function tanggalIzinMs(s) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return null;
+  var p = s.split('-');
+  var y = Number(p[0]), m = Number(p[1]), d = Number(p[2]);
+  if (y < 1900) return null;
+  var dt = new Date(Date.UTC(y, m - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+  return dt.getTime();
+}
+
+function aturTanggalIzinDefault() {
+  var hari = hariIniIzin();
+  $('izinMulai').value = hari;
+  $('izinSelesai').value = hari;
+  izinState.tanggalDiubah = false;
+  perbaruiTanggalIzin();
+}
+
+function perbaruiTanggalIzin() {
+  var mulai = $('izinMulai').value, selesai = $('izinSelesai').value;
+  $('izinSelesai').min = mulai;
+  var a = tanggalIzinMs(mulai), b = tanggalIzinMs(selesai);
+  if (a === null || b === null) {
+    setStatus('izinJumlah', 'Isi tanggal mulai dan tanggal selesai.', 'kecil');
+  } else if (b < a) {
+    setStatus('izinJumlah', 'Tanggal selesai tidak boleh sebelum tanggal mulai.', 'err');
+  } else {
+    setStatus('izinJumlah', 'Jumlah: ' + (Math.round((b - a) / 86400000) + 1) + ' hari kalender.', 'kecil');
+  }
+}
+
+function isiPersonilIzin(serverTime) {
+  if (typeof serverTime === 'string' && /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(serverTime)) {
+    var ms = Date.parse(serverTime.replace(' ', 'T') + '+07:00');
+    if (isFinite(ms)) izinState.selisihServer = ms - Date.now();
+    if (!izinState.tanggalDiubah) aturTanggalIzinDefault();
+  }
+  var asal = $('personil'), tujuan = $('izinPersonil');
+  tujuan.innerHTML = asal.innerHTML;
+  tujuan.disabled = asal.disabled;
+  setStatus('izinStatusPersonil', '', 'kecil');
+}
+
+function tampilkanTab(izin) {
+  if (state.sedangKirim) return;
+  // Matikan kamera selfie kalau pindah ke form izin.
+  if (izin && state.stream) {
+    matikanKamera();
+    $('btnJepret').classList.add('sembunyi');
+    if (!state.foto) $('btnKamera').classList.remove('sembunyi');
+    setStatus('statusFoto', state.foto ? $('statusFoto').textContent : 'Selfie wajib. Pastikan wajah terlihat jelas.', state.foto ? 'ok' : 'kecil');
+  }
+  $('panelAbsen').classList.toggle('sembunyi', izin);
+  $('panelIzin').classList.toggle('sembunyi', !izin);
+  $('tabAbsen').classList.toggle('aktif', !izin);
+  $('tabIzin').classList.toggle('aktif', izin);
+  $('tabAbsen').setAttribute('aria-selected', izin ? 'false' : 'true');
+  $('tabIzin').setAttribute('aria-selected', izin ? 'true' : 'false');
+  if (izin && !izinState.tanggalDiubah) aturTanggalIzinDefault();
+  window.scrollTo(0, 0);
+}
+$('tabAbsen').addEventListener('click', function () { tampilkanTab(false); });
+$('tabIzin').addEventListener('click', function () { tampilkanTab(true); });
+
+$('izinPersonil').addEventListener('change', function () {
+  var i = this.value;
+  var p = i === '' ? null : state.personil[Number(i)];
+  $('izinJabatan').textContent = p && p.jabatan ? 'Jabatan: ' + p.jabatan : '';
+});
+
+$('izinMulai').addEventListener('change', function () {
+  izinState.tanggalDiubah = true;
+  var mulai = this.value;
+  if (mulai && (!$('izinSelesai').value || $('izinSelesai').value < mulai)) $('izinSelesai').value = mulai;
+  perbaruiTanggalIzin();
+});
+$('izinSelesai').addEventListener('change', function () {
+  izinState.tanggalDiubah = true;
+  perbaruiTanggalIzin();
+});
+
+function perbaruiTombolIzin() {
+  $('izinKirim').disabled = state.sedangKirim || izinState.memproses || !apiSiap();
+}
+
+function hapusLampiranIzin() {
+  izinState.urutanFoto++;
+  izinState.foto = null;
+  izinState.memproses = false;
+  izinState.gagalFoto = false;
+  $('izinKamera').value = '';
+  $('izinGaleri').value = '';
+  $('izinPreview').removeAttribute('src');
+  $('izinPreview').classList.add('sembunyi');
+  $('izinHapusFoto').classList.add('sembunyi');
+  setStatus('izinStatusFoto', '', 'kecil');
+  setStatus('izinStatusKirim', '', '');
+  perbaruiTombolIzin();
+}
+$('izinHapusFoto').addEventListener('click', hapusLampiranIzin);
+
+function pilihLampiranIzin() {
+  var input = this;
+  var f = input.files && input.files[0];
+  if (!f || state.sedangKirim) return;
+  hapusLampiranIzin();
+  var urutan = izinState.urutanFoto;
+  izinState.memproses = true;
+  perbaruiTombolIzin();
+  setStatus('izinStatusFoto', 'Memproses foto...', 'kecil');
+  var url = URL.createObjectURL(f);
+  var img = new Image();
+  function gagal() {
+    URL.revokeObjectURL(url);
+    if (urutan !== izinState.urutanFoto) return;
+    izinState.memproses = false;
+    izinState.gagalFoto = true;
+    $('izinHapusFoto').classList.remove('sembunyi');
+    setStatus('izinStatusFoto', 'Foto tidak bisa dibaca. Pilih foto lain atau hapus lampiran.', 'err');
+    perbaruiTombolIzin();
+  }
+  img.onload = function () {
+    if (urutan !== izinState.urutanFoto) { URL.revokeObjectURL(url); return; }
+    try {
+      gambarKeJpeg(img, img.naturalWidth, img.naturalHeight, function (hasil) {
+        URL.revokeObjectURL(url);
+        izinState.foto = hasil;
+        izinState.memproses = false;
+        $('izinPreview').src = hasil;
+        $('izinPreview').classList.remove('sembunyi');
+        $('izinHapusFoto').classList.remove('sembunyi');
+        setStatus('izinStatusFoto', 'Lampiran siap (' + ukuranKB(hasil) + ' KB).', 'ok');
+        perbaruiTombolIzin();
+      });
+    } catch (e) { gagal(); }
+  };
+  img.onerror = gagal;
+  img.src = url;
+}
+$('izinKamera').addEventListener('change', pilihLampiranIzin);
+$('izinGaleri').addEventListener('change', pilihLampiranIzin);
+
+$('izinForm').addEventListener('submit', function (e) {
+  e.preventDefault();
+  if (state.sedangKirim) return;
+  function tolak(pesan, id) {
+    setStatus('izinStatusKirim', pesan, 'err');
+    if (id && !$(id).disabled) $(id).focus();
+  }
+  if (!apiSiap()) return tolak('Halaman ini belum disambungkan ke server.');
+  var pilihan = $('izinPersonil').value;
+  var p = pilihan === '' ? null : state.personil[Number(pilihan)];
+  if (!p) return tolak('Pilih nama personil dulu.', 'izinPersonil');
+  var jenis = $('izinJenis').value;
+  if (['Izin', 'Sakit', 'Cuti', 'Dinas Luar'].indexOf(jenis) === -1) return tolak('Pilih jenis izin.', 'izinJenis');
+  var mulai = $('izinMulai').value, selesai = $('izinSelesai').value;
+  var a = tanggalIzinMs(mulai), b = tanggalIzinMs(selesai);
+  if (a === null) return tolak('Tanggal mulai tidak valid.', 'izinMulai');
+  if (b === null) return tolak('Tanggal selesai tidak valid.', 'izinSelesai');
+  if (b < a) return tolak('Tanggal selesai tidak boleh sebelum tanggal mulai.', 'izinSelesai');
+  var alasan = $('izinAlasan').value.trim();
+  if (alasan.length < 10) return tolak('Tulis alasan minimal 10 karakter.', 'izinAlasan');
+  if (alasan.length > 2000) return tolak('Alasan terlalu panjang (maksimal 2000 karakter).', 'izinAlasan');
+  if (izinState.memproses) return tolak('Foto masih diproses, tunggu sebentar.');
+  if (izinState.gagalFoto) return tolak('Pilih foto lain atau hapus lampiran sebelum mengirim.');
+
+  var payload = {
+    action: 'izin',
+    nama: p.nama,
+    jenis: jenis,
+    mulai: mulai,
+    selesai: selesai,
+    alasan: alasan,
+    foto: izinState.foto || ''
+  };
+  var sidik = JSON.stringify(payload);
+  if (!izinState.clientId || izinState.sidik !== sidik) {
+    izinState.clientId = buatId();
+    izinState.sidik = sidik;
+  }
+  payload.clientId = izinState.clientId;
+
+  state.sedangKirim = true;
+  $('izinFields').disabled = true;
+  var tabNodes = [$('tabAbsen'), $('tabIzin')];
+  tabNodes.forEach(function (b) { b.disabled = true; });
+  perbaruiTombol();
+  perbaruiTombolIzin();
+  var overlayAsli = $('overlay').innerHTML;
+  $('overlay').innerHTML = 'Mengirim izin...<br><span class="kecil">Jangan tutup halaman ini.</span>';
+  $('overlay').style.display = 'flex';
+  setStatus('izinStatusKirim', '', '');
+
+  fetch(API_URL, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload)
+  })
+    .then(function (r) { return r.text(); })
+    .then(function (t) {
+      var res;
+      try { res = JSON.parse(t); } catch (err) { throw new Error('Jawaban server tidak dikenali. Pastikan web app di-deploy dengan akses "Anyone".'); }
+      if (!res.ok) throw new Error(res.error || 'Gagal menyimpan izin.');
+      $('izinForm').classList.add('sembunyi');
+      $('izinHasil').classList.remove('sembunyi');
+      $('izinHasilJudul').textContent = (res.jenis || jenis) + ' - ' + (res.nama || p.nama);
+      var dari = res.mulai || mulai, sampai = res.selesai || selesai;
+      $('izinHasilPeriode').textContent = (dari === sampai ? dari : dari + ' sampai ' + sampai) +
+        ' (' + (res.jumlahHari || (Math.round((b - a) / 86400000) + 1)) + ' hari)';
+      $('izinHasilDetail').textContent = 'Tercatat pukul ' + res.waktu + ' WIB, tanggal ' + res.tanggal + '.' +
+        (res.duplikat ? ' (Kiriman ini sudah tercatat sebelumnya.)' : '');
+      window.scrollTo(0, 0);
+    })
+    .catch(function (err) {
+      setStatus('izinStatusKirim', 'Belum berhasil: ' + err.message + ' Cek koneksi lalu tekan Kirim Izin lagi.', 'err');
+    })
+    .then(function () {
+      state.sedangKirim = false;
+      $('izinFields').disabled = false;
+      tabNodes.forEach(function (b) { b.disabled = false; });
+      $('overlay').style.display = 'none';
+      $('overlay').innerHTML = overlayAsli;
+      perbaruiTombol();
+      perbaruiTombolIzin();
+    });
+});
+
+$('izinLagi').addEventListener('click', function () {
+  $('izinForm').reset();
+  izinState.clientId = null;
+  izinState.sidik = null;
+  $('izinJabatan').textContent = '';
+  hapusLampiranIzin();
+  aturTanggalIzinDefault();
+  setStatus('izinStatusKirim', '', '');
+  $('izinHasil').classList.add('sembunyi');
+  $('izinForm').classList.remove('sembunyi');
+  window.scrollTo(0, 0);
+});
+
+aturTanggalIzinDefault();
+perbaruiTombolIzin();
 
 // Kalau halaman dibuka lagi dari cache (tombol kembali), mulai bersih.
 window.addEventListener('pageshow', function (e) { if (e.persisted) location.reload(); });
